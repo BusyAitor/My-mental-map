@@ -51,7 +51,7 @@ progress{width:100%;height:8px;accent-color:#7f9a88}.done input[type=text]{opaci
 </head>
 <body>
 <header><h1><svg width=34 height=34 style=vertical-align:-8px;margin-right:10px aria-hidden=true xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#18222b"/><path d="M32 32L32 10" stroke="#8a99a8" stroke-width="2"/><circle cx="32" cy="10" r="5.5" fill="#a98287"/><path d="M32 32L49 18" stroke="#8a99a8" stroke-width="2"/><circle cx="49" cy="18" r="5.5" fill="#a8957a"/><path d="M32 32L53 37" stroke="#8a99a8" stroke-width="2"/><circle cx="53" cy="37" r="5.5" fill="#7f9a88"/><path d="M32 32L42 52" stroke="#8a99a8" stroke-width="2"/><circle cx="42" cy="52" r="5.5" fill="#918aa6"/><path d="M32 32L22 52" stroke="#8a99a8" stroke-width="2"/><circle cx="22" cy="52" r="5.5" fill="#74979b"/><path d="M32 32L11 37" stroke="#8a99a8" stroke-width="2"/><circle cx="11" cy="37" r="5.5" fill="#7b8ea8"/><path d="M32 32L15 18" stroke="#8a99a8" stroke-width="2"/><circle cx="15" cy="18" r="5.5" fill="#9e8595"/><circle cx="32" cy="32" r="9" fill="#fff"/></svg>Aitor, life map</h1>
-<nav><a href="#mapa">Map</a><a href="#sobre-mi">About me</a><a href="#principios">Principles</a><a href="#objetivos">Goals</a><a href="#biblioteca">Library</a><span class="hint" id="st" style="display:inline-block;margin-left:28px;padding-left:16px;border-left:1px solid var(--line)">Loading…</span></nav></header>
+<nav><a href="#mapa">Map</a><a href="#sobre-mi">About me</a><a href="#principios">Principles</a><a href="#objetivos">Goals</a><a href="#biblioteca">Library</a><span class="hint" id="st" style="display:inline-block;margin-left:28px;padding-left:16px;border-left:1px solid var(--line)">Loading…</span></nav><div class="row"><button id="exp">Export JSON</button><button id="imp">Import JSON</button><input type="file" id="file" accept=".json,application/json" hidden></div></header>
 
 <main>
 <section class="view" id="mapa"><div class="wrap">
@@ -181,6 +181,20 @@ addEventListener("pointerup",()=>{if(drag&&drag.n&&!moved)pick(drag.n);drag=null
 $("in").onclick=()=>{zoom=Math.min(4,zoom*1.25);view()};$("out").onclick=()=>{zoom=Math.max(.4,zoom/1.25);view()};$("reset").onclick=()=>pick(root);
 function route(){const x=location.hash.slice(1),h=["sobre-mi","principios","objetivos","biblioteca"].includes(x)?x:"mapa";document.querySelectorAll(".view").forEach(s=>s.classList.toggle("on",s.id==h));document.querySelectorAll("nav a").forEach(a=>a.hash=="#"+h?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));if(h=="mapa")view();if(h=="objetivos")goals()}
 addEventListener("hashchange",route);addEventListener("resize",view);
+$("exp").onclick=async()=>{if(!ready)return st("Still loading");
+const filename=`life-map-${new Date().toISOString().slice(0,10)}.json`,data=JSON.stringify({app:"life-map",data:S},null,2);
+try{const d=window.claude&&await window.claude.use("downloads");
+if(d)await d.save({filename,data});
+else if(window.claude)return st("Export isn't available here");
+else{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type:"application/json"}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+st("Backup exported")}catch(e){st("Export cancelled or failed")}};
+const obj=v=>v&&typeof v=="object"&&!Array.isArray(v);
+const valid=(k,v)=>/^[gtnrab]_[\w-]+$/.test(k)&&(/^[tn]_/.test(k)?typeof v=="string":/^[ra]_/.test(k)?Array.isArray(v)&&v.every(x=>typeof x=="string"):v===null&&k[0]=="b"||obj(v)&&(k[0]=="b"||v.l===undefined||Array.isArray(v.l)&&v.l.every(obj)));
+$("imp").onclick=()=>$("file").click();
+$("file").onchange=async e=>{const file=e.target.files[0];e.target.value="";if(!file)return;if(!ready)return st("Still loading");
+let list;try{const j=JSON.parse(await file.text());if(j.app!="life-map"||!obj(j.data))throw 0;list=Object.entries(j.data).filter(([k,v])=>valid(k,v))}catch(x){return st("That file isn't a life map backup")}
+let ok=0;for(const[k,v]of list){st(`Importing ${ok+1} of ${list.length}`);try{if(col)await col.doc(k).set({v});else localStorage.mapa=JSON.stringify({...S,[k]:v});S[k]=v;ok++}catch(x){break}}
+document.activeElement.blur();refresh();st(ok==list.length?`Imported ${ok} items`:`Only ${ok} of ${list.length} imported: try again`)};
 panelRender();draw();goals();books();route();boot();
 </script>
 </body>
